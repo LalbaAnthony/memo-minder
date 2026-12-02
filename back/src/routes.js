@@ -2,6 +2,7 @@ const eventController = require('./controllers/eventController');
 const moodController = require('./controllers/moodController');
 const musicController = require('./controllers/musicController');
 const personController = require('./controllers/personController');
+const quoteController = require('./controllers/quoteController');
 const seasonController = require('./controllers/seasonController');
 const userController = require('./controllers/userController');
 
@@ -36,7 +37,10 @@ router.post('/people', checkToken, personController.createPerson);
 router.put('/person/:id', checkToken, personController.updatePerson);
 router.delete('/person/:id', checkToken, personController.deletePerson);
 
-// Seasons
+// Quote
+router.get('/quote', quoteController.getQuote);
+
+// Season
 router.get('/seasons', checkToken, seasonController.getAllSeasons);
 router.get('/season/current', checkToken, seasonController.getCurrentSeason);
 router.get('/season/:id', checkToken, seasonController.getSeasonById);

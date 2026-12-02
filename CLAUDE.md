@@ -112,7 +112,7 @@ Request flow:
 
 Backend:
 
-- Routes in `back/src/routes.js`. Plural path for list/create (`GET|POST /api/events`), singular path for one item (`GET|PUT|DELETE /api/event/:id`). JWT-protected CRUD for events, seasons, people and musics. `moods` are read-only, public, global reference data. User/auth: `/register`, `/login`, `/verify-email`, `/forgot-password`, `/reset-password`, `/user/:id`. Extra: `GET /api/season/current`, `GET /api/people/upcoming-birthdays`.
+- Routes in `back/src/routes.js`. Plural path for list/create (`GET|POST /api/events`), singular path for one item (`GET|PUT|DELETE /api/event/:id`). JWT-protected CRUD for events, seasons, people and musics. `moods` are read-only, public, global reference data. User/auth: `/register`, `/login`, `/verify-email`, `/forgot-password`, `/reset-password`, `/user/:id`. Extra: `GET /api/season/current`, `GET /api/people/upcoming-birthdays`, and the public `GET /api/quote` (see Gotchas).
 - Ownership: the user always comes from the verified JWT (`req.user.userId`, set by `back/src/middlewares/auth.js`), never from the request. Every query on user data is scoped with it: another user's record answers 404, `userId` in a body is overwritten, and `/user/:id` answers 403 unless `:id` is the caller's own id.
 - CRUD controllers are built with `baseController.getAll|getById|create|update|remove(Model, { searchFields, defaultSort, associations, requiredFields, toSetAssociations })`. `getAll` reads query params `page`, `perPage` (default 10), `search` (LIKE on `searchFields`) and `sort` (array of `{ orderBy, order }`). Many-to-many links are written by sending id arrays under the association alias (`musics`, `people`, `seasons`, `events`). Every id must be numeric and belong to the same user, otherwise the request answers 400 before anything is written. The links are applied via `item.set<Alias>()`.
 - Every response goes through `frmtr(status, data, message, pagination)` -> `{ status: 'success'|'error', message, data, pagination? }`.
@@ -125,7 +125,7 @@ Frontend:
 - `front/src/stores/auth.js` is persisted (localStorage) and holds `user`, `token` (`connectionToken` from `/login`) and `authenticated`. The guard in `front/src/router/index.js` logs out on `meta.private` routes when unauthenticated.
 - Routes (`front/src/router/routes.js`) lazy-load pages and carry meta `{ title, private, displayInSearch, tags, mobileMainClass }`.
 - PWA: `generateSW` with `autoUpdate`; `/api/*` is `NetworkOnly` and excluded from the navigate fallback.
-- External call from the browser: the home-page quote from `https://quotes-api-self.vercel.app` (`front/src/stores/quote.js`, cached 24 h).
+- Home-page quote: `front/src/stores/quote.js` calls `GET /api/quote` through its own axios instance, not `api.js`, so a 502 does not redirect to `/error-server`. Persisted and cached 24 h per browser.
 
 ## Conventions
 
@@ -165,7 +165,7 @@ A single `.env` lives at the repo root (template `.env.example`, git-ignored). C
 
 Set outside `.env`: `NODE_ENV`, `BACK_ENV`, `BACK_PORT=3000` (Dockerfiles); `BACK_DATABASE_HOST`, `BACK_DATABASE_PORT` (Compose; `database.js` falls back to `127.0.0.1:3306`); `DEV_API_PROXY_TARGET` (Compose, `front-dev` only).
 
-External services: MySQL 8.4 (container), the public quotes API (called from the browser), Docker Hub (prod images) and GitHub Actions (CI/CD, see `README.md` § CI/CD).
+External services: MySQL 8.4 (container), ZenQuotes (`https://zenquotes.io/api/quotes`, called by the backend), Docker Hub (prod images) and GitHub Actions (CI/CD, see `README.md` § CI/CD).
 
 ## Gotchas
 
@@ -175,6 +175,7 @@ External services: MySQL 8.4 (container), the public quotes API (called from the
 - Per-user isolation depends on `req.user.userId`. A new handler that reads `userId` from query, body or params, or a query on user data that is not scoped by `userId`, reopens cross-user access. Included associations are not filtered by `userId` on read; they are safe only because link ids are ownership-checked on write.
 - No email is ever sent: `back/src/helpers/email.js` is never imported and `nodemailer` is not installed. `userController` `console.log`s the registration validation link and the reset-password code; read them with `docker compose --profile dev logs back-dev`. Login is refused until the email is validated.
 - Handlers built by `baseController`, plus `getCurrentSeason` and `getUpcommingBirthdaysPeople`, have no try/catch. Express 4 does not forward rejected promises, so a DB error leaves the request hanging. The `catch` in `userController.login` is commented out, with the same effect.
+- ZenQuotes cannot be called from the browser: the free tier sends no CORS headers (they need a paid key or a registered IP). It allows 5 requests per 30 s per IP, all users share the server's IP, and the free tier requires attribution with a link to `https://zenquotes.io/` (on `InfosPage.vue` and in `README.md`). `back/src/controllers/quoteController.js` therefore keeps the 50-quote batch in memory for 1 h, waits 60 s before retrying after a failure, shares one upstream call between concurrent requests, serves the stale batch if a refresh fails, and answers 502 only when nothing is cached. A rate-limited ZenQuotes answers 200 with a placeholder quote by `zenquotes.io`, which the controller treats as a failure. `back-prod` needs outbound internet through the `edge` network; `data` is internal.
 - `front/src/composables/api.js`: `validateStatus` accepts any status < 500, so 4xx responses resolve and callers must check `resp.status`. 401 triggers a logout, 204 returns `undefined`, and 5xx or network errors hard-redirect to `/error-server`.
 - `VITE_*` values are inlined at build time, so changing them means rebuilding `front-prod`. `front/src/config.js` also runs in Node (imported by `vite.config.js`): keep it free of browser-only APIs and read env through `import.meta.env?.`.
 - `npm run lint` applies `--fix`, and `npm run format` rewrites all of `front/src/`.

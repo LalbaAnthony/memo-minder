@@ -17,8 +17,8 @@
           class="text-light text-primary">this youtube video</a>.
       </p>
       <p>
-        This web app use <a href="https://github.com/well300/quotes-api" target="_blank"
-          class="text-light text-primary">https://github.com/well300/quotes-api</a> to fetch quotes in the home page.
+        Inspirational quotes provided by <a href="https://zenquotes.io/" target="_blank"
+          class="text-light text-primary">ZenQuotes API</a>.
       </p>
     </section>
 
