@@ -8,6 +8,7 @@ export const VITE_APP_SHORT_NAME='Memo Minder';
 export const VITE_APP_NAME='Memo Minder';
 export const VITE_APP_COMPANY_NAME='Memo Minder';
 export const VITE_APP_AUTHOR_NAME='Anthony Lalba';
+export const VITE_APP_AUTHOR_URL='htthttps://anthonylalba.com/';
 export const VITE_APP_DESCRIPTION='Your Personal Time Capsule';
 export const VITE_APP_THEME_COLOR='1e2938';
 export const VITE_APP_BG_COLOR='1f2937';
